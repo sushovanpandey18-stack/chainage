@@ -1,0 +1,183 @@
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>QLD Road Chainage</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#101312"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#101312;--panel:#1b201e;--line:#323a37;--tx:#f4f6f2;--dim:#98a39e;--hv:#f2d100;--ok:#2bd576;--warn:#ff7a1a;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:16px/1.3 "Roboto Condensed","Arial Narrow",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+body{display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:12px 14px;font-weight:700;min-height:48px;cursor:pointer}
+button:active{background:var(--line)}
+.pri{background:var(--hv);color:#111;border-color:var(--hv)}
+header{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+#road{font-size:clamp(22px,6.2vw,40px);font-weight:800;line-height:1.1}
+#road small{font-size:.6em;color:var(--hv);font-weight:700;white-space:nowrap}
+#badge{flex:none;font-weight:800;letter-spacing:.04em;padding:6px 12px;border-radius:8px;background:var(--ok);color:#06210f;font-size:18px}
+#badge.man{background:var(--hv);color:#111}
+#warn{display:none;gap:10px;align-items:center;justify-content:space-between;background:var(--warn);color:#190a00;border-radius:10px;padding:8px 8px 8px 14px;font-weight:800;font-size:18px}
+#warn button{background:#190a00;border-color:#190a00;color:#fff}
+#chain{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;border-block:2px solid var(--line)}
+#chA{font-size:clamp(52px,19vw,150px);font-weight:900;color:var(--hv);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#chB{font-size:clamp(30px,10vw,72px);font-weight:700;font-variant-numeric:tabular-nums}
+#chain.stale #chA,#chain.stale #chB{opacity:.4}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--panel);border-radius:10px;padding:8px 12px;min-width:0}
+.card h2{font-size:14px;font-weight:600;color:var(--dim)}
+.big{font-size:clamp(24px,7vw,40px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sm{font-size:14px;color:var(--dim)}
+.card button{min-height:36px;padding:4px 12px;margin-top:4px}
+#bar{display:flex;gap:14px;justify-content:space-between;font-size:clamp(18px,5vw,26px);font-weight:700;font-variant-numeric:tabular-nums}
+#bar span{color:var(--dim);font-size:.7em;font-weight:600;margin-right:4px}
+#ctl{display:flex;gap:8px;flex-wrap:wrap}#ctl button{flex:1 1 auto}
+#wake[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
+dialog{background:var(--panel);color:var(--tx);border:2px solid var(--line);border-radius:14px;padding:16px;width:min(92vw,460px);max-height:90dvh;overflow:auto}
+dialog::backdrop{background:#000a}
+label{display:block;margin:10px 0 2px;color:var(--dim);font-size:14px}
+input,select{width:100%;background:var(--bg);border:2px solid var(--line);border-radius:8px;padding:10px;font-size:18px;-webkit-user-select:text;user-select:text}
+.seg{display:flex;gap:8px}.seg button{flex:1}.seg button[aria-pressed=true]{background:var(--hv);color:#111;border-color:var(--hv)}
+.acts{display:flex;gap:8px;margin-top:14px}.acts button{flex:1}
+#info{margin-top:10px;font-size:14px;color:var(--dim)}
+@media (orientation:landscape) and (max-height:520px){body{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:auto auto 1fr auto;gap:6px 12px}header,#warn{grid-column:1/-1}#chain{grid-row:3/5;border:0}.row{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1 id="road">Loading road network…</h1><div id="badge">AUTO TMR</div></header>
+<div id="warn"><span id="warnT">OFF ALIGNMENT</span><button id="toMan">Switch to Manual</button></div>
+<section id="chain" aria-live="off"><div id="chA">CH --+---</div><div id="chB">--.--- km</div></section>
+<div class="row">
+ <div class="card"><h2>Elevation (AHD)</h2><div class="big" id="alt">-- m</div><div class="sm" id="altS">±-- m · raw --</div></div>
+ <div class="card"><h2>Latitude / Longitude</h2><div class="big" id="lat" style="font-size:clamp(20px,5.4vw,32px)">--</div><div class="big" id="lon" style="font-size:clamp(20px,5.4vw,32px)">--</div><button id="copy">Copy</button></div>
+</div>
+<div id="bar"><div><span>SPEED</span><b id="spd">--</b> km/h</div><div><span>GPS</span>±<b id="acc">--</b> m</div></div>
+<div id="ctl"><button id="modeBtn">Manual mode</button><button id="edit" hidden>Edit trip</button><button id="wake" aria-pressed="false">Screen on</button><button id="gear">Settings</button></div>
+
+<dialog id="dSet"><h2>Settings</h2>
+<label>Chainage offset (m, Auto TMR only)</label><input id="chOff" type="number" step="any" inputmode="decimal">
+<label>Elevation offset (m, adds to raw GPS altitude)</label><input id="elOff" type="number" step="any" inputmode="decimal">
+<label>Known level here (m AHD)</label><div class="seg"><input id="known" type="number" step="any" inputmode="decimal"><button id="calib" style="flex:none">Set offset</button></div>
+<label>Off-alignment distance (m)</label><input id="tol" type="number" min="5" step="1" inputmode="numeric">
+<label>Import TMR points (CSV) or alignments (GeoJSON / CSV)</label><input id="file" type="file" accept=".csv,.json,.geojson,.txt">
+<label>Import mode</label><select id="imode"><option value="add">Add as custom alignment</option><option value="replace">Replace all road data</option></select>
+<div id="info"></div>
+<div class="acts"><button id="reset">Restore bundled TMR</button><button class="pri" id="closeSet">Done</button></div></dialog>
+
+<dialog id="dMan"><h2>Manual trip</h2>
+<label>Road / project label</label><input id="mLabel" autocomplete="off">
+<label>Starting peg (km, or 12+345)</label><input id="mPeg" autocomplete="off" inputmode="decimal">
+<label>Direction</label><div class="seg"><button id="dInc" aria-pressed="true">Increasing +</button><button id="dDec" aria-pressed="false">Decreasing −</button></div>
+<div class="acts"><button id="toAuto">Back to Auto</button><button class="pri" id="mApply">Start here</button></div></dialog>
+
+<script>
+const $=i=>document.getElementById(i),CS=.01,KEY='qc1';
+let S=Object.assign({mode:'auto',chOff:0,elOff:0,tol:50,wake:false,m:{label:'Local road',start:0,dir:1,dist:0}},JSON.parse(localStorage.getItem(KEY)||'{}'));
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+/* ---- IndexedDB ---- */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('qldchain',1);r.onupgradeneeded=()=>{r.result.createObjectStore('roads',{keyPath:'k'});r.result.createObjectStore('meta')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=(db,mode,fn)=>new Promise((ok,no)=>{const t=db.transaction(['roads','meta'],mode);let q=fn(t.objectStore('roads'),t.objectStore('meta'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)});
+let DB,RT=[],G=new Map;
+const tc=s=>s.toLowerCase().replace(/(^|[\s(\/-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(' - ',' – ');
+const eq=(a,b)=>{const k=110574,x=111320*Math.cos(a[0]*Math.PI/180);return Math.hypot((a[1]-b[1])*x,(a[0]-b[0])*k)};
+const hav=(a,b,c,d)=>{const R=6371008.8,r=Math.PI/180,u=Math.sin((c-a)*r/2),v=Math.sin((d-b)*r/2);return 2*R*Math.asin(Math.sqrt(u*u+Math.cos(a*r)*Math.cos(c*r)*v*v))};
+function build(recs){
+ RT=recs.map(r=>{const n=r.p.length/3,o={k:r.k,id:r.id,cw:r.cw,name:r.name,lat:[],lon:[],t:[]};
+  for(let i=0;i<n;i++){o.lat.push(r.p[3*i]);o.lon.push(r.p[3*i+1]);o.t.push(r.p[3*i+2])}
+  let d=0;for(let i=1;i<n;i++)d+=eq([o.lat[i-1],o.lon[i-1]],[o.lat[i],o.lon[i]]);o.lin=n<2||d/(n-1)<150;return o});
+ G=new Map;
+ RT.forEach((r,ri)=>{for(let i=0;i<r.t.length-1;i++){const dt=r.t[i+1]-r.t[i];if(dt<=0||(!r.lin&&dt>2.5))continue;
+  const p=.004,x0=Math.floor((Math.min(r.lon[i],r.lon[i+1])-p)/CS),x1=Math.floor((Math.max(r.lon[i],r.lon[i+1])+p)/CS),y0=Math.floor((Math.min(r.lat[i],r.lat[i+1])-p)/CS),y1=Math.floor((Math.max(r.lat[i],r.lat[i+1])+p)/CS);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+','+y;(G.get(k)||G.set(k,[]).get(k)).push([ri,i])}}});
+ const np=RT.reduce((a,r)=>a+r.t.length,0);$('info').textContent=RT.length+' road segments · '+np.toLocaleString()+' points stored offline'}
+async function loadData(){
+ DB=await idb();
+ if(!(await tx(DB,'readonly',(r,m)=>m.get('loaded')))){
+  const j=await (await fetch('data.json')).json();
+  await tx(DB,'readwrite',(r,m)=>{j.roads.forEach(x=>r.put({k:'t|'+x.id+'|'+x.cw,id:x.id,cw:x.cw,name:x.name,p:x.p,src:'tmr'}));m.put(1,'loaded')})}
+ build(await tx(DB,'readonly',r=>r.getAll()))}
+/* ---- matching ---- */
+let curRec=null;
+function match(lat,lon){
+ const cell=G.get(Math.floor(lon/CS)+','+Math.floor(lat/CS));if(!cell)return null;
+ const ky=110574,kx=111320*Math.cos(lat*Math.PI/180);let best=null,cur=null;
+ for(const[ri,i]of cell){const r=RT[ri],n=r.t.length,L=j=>[(r.lon[j]-lon)*kx,(r.lat[j]-lat)*ky],P1=L(i),P2=L(i+1);let pts;
+  if(r.lin)pts=[P1,P2];else{const P0=i>0&&r.t[i]-r.t[i-1]<=2.5?L(i-1):P1,P3=i+2<n&&r.t[i+2]-r.t[i+1]<=2.5?L(i+2):P2;pts=[];
+   for(let k=0;k<=8;k++){const u=k/8,u2=u*u,u3=u2*u;pts.push([0,1].map(c=>.5*(2*P1[c]+(P2[c]-P0[c])*u+(2*P0[c]-5*P1[c]+4*P2[c]-P3[c])*u2+(3*P1[c]-P0[c]-3*P2[c]+P3[c])*u3)))}}
+  let cum=0,bd=1e9,bs=0;
+  for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy,l=Math.sqrt(l2);
+   const u=l2?Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/l2)):0,d=Math.hypot(a[0]+u*dx,a[1]+u*dy);if(d<bd){bd=d;bs=cum+u*l}cum+=l}
+  const c={r,d:bd,ch:r.t[i]+(cum?bs/cum:0)*(r.t[i+1]-r.t[i])};
+  if(!best||c.d<best.d)best=c;if(r===curRec&&(!cur||c.d<cur.d))cur=c}
+ return cur&&cur.d<=S.tol&&cur.d<=best.d+15?cur:best}
+/* ---- state ---- */
+let F=null,A=null,offN=0,prevCh=null,dirG=1,near=null,prevRaw=null,mLast=null;
+function onPos(p){const c=p.coords,t=p.timestamp;
+ let spd=c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:null;
+ if(spd==null&&prevRaw){const dt=(t-prevRaw.t)/1000;spd=dt>0?hav(prevRaw.lat,prevRaw.lon,c.latitude,c.longitude)/dt*3.6:0}
+ prevRaw={lat:c.latitude,lon:c.longitude,t};
+ F={lat:c.latitude,lon:c.longitude,alt:c.altitude,altAcc:c.altitudeAccuracy,acc:c.accuracy,spd};
+ if(S.mode==='auto'){const m=match(F.lat,F.lon);near=m;
+  if(m&&m.d<=S.tol){offN=0;curRec=m.r;A={r:m.r,ch:m.ch};if(prevCh!=null&&Math.abs(m.ch-prevCh)>.0005)dirG=m.ch>prevCh?1:-1;prevCh=m.ch}else offN++}
+ else if(F.acc<=100){if(!mLast)mLast={lat:F.lat,lon:F.lon};else{const d=hav(mLast.lat,mLast.lon,F.lat,F.lon);
+  if(!(spd!=null&&spd<2)&&d>=2.5){S.m.dist+=d;mLast={lat:F.lat,lon:F.lon};save()}}}
+ render()}
+const fmt=v=>{const s=v<0?'-':'',a=Math.abs(v);let k=Math.floor(a),m=Math.round((a-k)*1000);if(m>=1000){k++;m=0}return[s+'CH '+String(k).padStart(2,'0')+'+'+String(m).padStart(3,'0'),s+a.toFixed(3)+' km']};
+const cur=()=>S.mode==='auto'?(A?A.ch+S.chOff/1000:null):S.m.start+S.m.dir*S.m.dist/1000;
+function render(){
+ const auto=S.mode==='auto',off=auto&&offN>=2;
+ $('badge').textContent=auto?'AUTO TMR':'MANUAL';$('badge').className=auto?'':'man';
+ $('modeBtn').textContent=auto?'Manual mode':'Auto TMR mode';$('edit').hidden=auto;
+ if(!RT.length)$('road').textContent='Loading road network…';
+ else if(auto){$('road').innerHTML=A?tc(A.r.name||'Unnamed road')+' <small>('+A.r.id+(A.r.cw&&A.r.cw!=='1'?' · CW '+A.r.cw:'')+')</small>':'No TMR road yet'}
+ else $('road').textContent=S.m.label||'Manual trip';
+ $('warn').style.display=off?'flex':'none';
+ if(off)$('warnT').textContent='OFF ALIGNMENT'+(near?' · '+Math.round(near.d)+' m from '+tc(near.r.name||near.r.id):'');
+ const v=cur(),f=v==null?['CH --+---','--.--- km']:fmt(v);$('chA').textContent=f[0];$('chB').textContent=f[1];$('chain').className=off||(auto&&!A)?'stale':'';
+ if(F){$('lat').textContent=F.lat.toFixed(6);$('lon').textContent=F.lon.toFixed(6);$('spd').textContent=F.spd==null?'--':Math.round(F.spd);$('acc').textContent=F.acc.toFixed(1);
+  if(F.alt!=null){$('alt').textContent=(F.alt+S.elOff).toFixed(1)+' m';$('altS').textContent='±'+(F.altAcc!=null?F.altAcc.toFixed(1):'--')+' m · raw '+F.alt.toFixed(1)+' '+(S.elOff>=0?'+':'−')+' '+Math.abs(S.elOff)}
+  else{$('alt').textContent='-- m';$('altS').textContent='No altitude from this device'}}}
+/* ---- mode switching ---- */
+function toManual(){const v=cur();S.m={label:A?tc(A.r.name)+' ('+A.r.id+')':S.m.label,start:v==null?S.m.start:v,dir:dirG,dist:0};S.mode='manual';mLast=null;save();render()}
+function toAuto(){S.mode='auto';offN=0;save();render()}
+$('modeBtn').onclick=()=>S.mode==='auto'?toManual():toAuto();$('toMan').onclick=toManual;$('toAuto').onclick=()=>{$('dMan').close();toAuto()};
+let dd=1;const setD=d=>{dd=d;$('dInc').setAttribute('aria-pressed',d>0);$('dDec').setAttribute('aria-pressed',d<0)};
+$('dInc').onclick=()=>setD(1);$('dDec').onclick=()=>setD(-1);
+$('edit').onclick=()=>{$('mLabel').value=S.m.label;const v=cur();$('mPeg').value=v==null?'':v.toFixed(3);setD(S.m.dir);$('dMan').showModal()};
+const peg=s=>{s=s.trim().replace(/^ch\s*/i,'');const m=s.match(/^(-?\d+)\s*\+\s*(\d{1,3})$/);return m?(+m[1]<0?-1:1)*(Math.abs(+m[1])+ +m[2]/1000):parseFloat(s)};
+$('mApply').onclick=()=>{const p=peg($('mPeg').value);if(isNaN(p)){$('mPeg').focus();return}
+ S.m={label:$('mLabel').value.trim()||'Local road',start:p,dir:dd,dist:0};mLast=null;save();$('dMan').close();render()};
+/* ---- settings ---- */
+const bind=(id,k)=>{$(id).value=S[k];$(id).onchange=()=>{const v=parseFloat($(id).value);S[k]=isNaN(v)?(k==='tol'?50:0):v;save();render()}};
+bind('chOff','chOff');bind('elOff','elOff');bind('tol','tol');
+$('gear').onclick=()=>$('dSet').showModal();$('closeSet').onclick=()=>$('dSet').close();
+$('calib').onclick=()=>{const k=parseFloat($('known').value);if(isNaN(k)||!F||F.alt==null)return;S.elOff=+(k-F.alt).toFixed(2);$('elOff').value=S.elOff;save();render()};
+$('copy').onclick=async()=>{if(!F)return;const t=F.lat.toFixed(6)+', '+F.lon.toFixed(6);try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1200)};
+/* ---- import ---- */
+const csvSplit=(l,d)=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'&&l[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===d){o.push(c);c=''}else c+=ch}o.push(c);return o};
+function fromCsv(txt){const ls=txt.split(/\r?\n/).filter(x=>x.trim()),d=ls[0].includes('\t')?'\t':ls[0].includes(';')?';':',',h=csvSplit(ls[0],d).map(x=>x.trim().toLowerCase());
+ const ix=a=>h.findIndex(x=>a.includes(x)),I={id:ix(['road_id','roadid','id']),nm:ix(['road_name','roadname','name','project']),cw:ix(['cway']),ch:ix(['chainage','tdist','ch','chainage_km']),cm:ix(['chainage_m']),la:ix(['lat','latitude','y']),lo:ix(['lon','lng','long','longitude','x'])};
+ if(I.la<0||I.lo<0||(I.ch<0&&I.cm<0))throw Error('CSV needs lat, lon and chainage (km) columns; road_id, road_name and cway are optional.');
+ const M=new Map;for(const l of ls.slice(1)){const c=csvSplit(l,d),la=+c[I.la],lo=+c[I.lo],t=I.ch>=0?+c[I.ch]:+c[I.cm]/1000;if(isNaN(la)||isNaN(lo)||isNaN(t))continue;
+  add(M,I.id>=0?c[I.id].trim():'CUSTOM',I.cw>=0?c[I.cw].trim():'1',I.nm>=0?c[I.nm].trim():'',la,lo,t)}return M}
+function add(M,id,cw,name,la,lo,t){const k=id+'|'+cw;if(!M.has(k))M.set(k,{id,cw,name,pts:[]});const r=M.get(k);if(!r.name&&name)r.name=name;r.pts.push([la,lo,t])}
+function fromGeo(o){const M=new Map;for(const f of o.features||[o]){const g=f.geometry||f,p=f.properties||{},id=String(p.road_id??p.id??'CUSTOM'),nm=p.road_name??p.name??'',cw=String(p.cway??'1');
+ if(g.type==='Point'){const t=+(p.chainage??p.tdist);if(!isNaN(t))add(M,id,cw,nm,g.coordinates[1],g.coordinates[0],t)}
+ else if(/LineString/.test(g.type)){let cum=+(p.start_chainage??p.chainage_start??0),prev=null;for(const ln of g.type==='LineString'?[g.coordinates]:g.coordinates)for(const c of ln){if(prev)cum+=hav(prev[1],prev[0],c[1],c[0])/1000;prev=c;add(M,id,cw,nm,c[1],c[0],cum)}}}return M}
+async function doImport(f){const rep=$('imode').value==='replace',txt=await f.text();
+ const M=/\.(geo)?json$/i.test(f.name)?fromGeo(JSON.parse(txt)):fromCsv(txt);if(!M.size)throw Error('No usable points found.');
+ await tx(DB,'readwrite',(r,m)=>{if(rep)r.clear();for(const[k,v]of M){v.pts.sort((a,b)=>a[2]-b[2]);const p=[];let lt=null;for(const q of v.pts){if(q[2]===lt)continue;lt=q[2];p.push(+q[0].toFixed(7),+q[1].toFixed(7),q[2])}
+  r.put({k:(rep?'i|':'c|')+k,id:v.id,cw:v.cw,name:v.name,p,src:rep?'import':'custom'})}m.put(1,'loaded')});
+ build(await tx(DB,'readonly',r=>r.getAll()));curRec=null;A=null;return M.size}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=await doImport(f);$('info').textContent+=' · imported '+n+' alignment(s) from '+f.name}catch(x){$('info').textContent='Import failed: '+x.message}e.target.value=''};
+$('reset').onclick=async()=>{await tx(DB,'readwrite',(r,m)=>{r.clear();m.delete('loaded')});await loadData();A=null;$('info').textContent+=' · bundled TMR data restored'};
+/* ---- wake lock ---- */
+let WL=null;
+async function wake(on){try{if(on){WL=await navigator.wakeLock.request('screen');WL.onrelease=()=>{WL=null}}else if(WL){await WL.release();WL=null}}catch(e){}
+ $('wake').setAttribute('aria-pressed',!!on&&!!WL);if(on&&!WL&&!('wakeLock'in navigator))$('wake').textContent='Wake lock unsupported'}
+$('wake').onclick=()=>{S.wake=!S.wake;save();wake(S.wake)};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.wake)wake(true)});
+/* ---- start ---- */
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+loadData().then(render).catch(e=>{$('road').textContent='Data load failed: '+e.message});
+if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{$('road').textContent=e.code===1?'Location permission denied':'Waiting for GPS…'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+else $('road').textContent='Geolocation not supported';
+if(S.wake)wake(true);render();
+</script></body></html>
